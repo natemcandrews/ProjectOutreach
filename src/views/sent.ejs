@@ -1,0 +1,26 @@
+<%- include('partials/head', { title: 'Send Results' }) %>
+<%- include('partials/topbar', { heading: 'Send results', back: '/campaigns' }) %>
+
+<section class="tiles">
+  <div class="tile">
+    <div class="tile-label">Sent</div>
+    <div class="tile-value"><%= results.filter(r => r.ok).length %></div>
+  </div>
+  <div class="tile <%= results.some(r => !r.ok) ? 'tile-critical' : '' %>">
+    <div class="tile-label">Failed</div>
+    <div class="tile-value"><%= results.filter(r => !r.ok).length %></div>
+  </div>
+</section>
+
+<table class="customer-table">
+  <thead><tr><th>Customer</th><th>Email</th><th>Result</th></tr></thead>
+  <tbody>
+    <% results.forEach(function (r) { %>
+    <tr>
+      <td class="name"><%= r.customer.displayName %></td>
+      <td><%= r.customer.email %></td>
+      <td><% if (r.ok) { %><span class="badge badge-active">✓ Sent</span><% } else { %><span class="badge badge-overdue">⚠ Failed</span> <span class="muted"><%= r.error %></span><% } %></td>
+    </tr>
+    <% }); %>
+  </tbody>
+</table>

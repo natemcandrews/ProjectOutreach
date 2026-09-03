@@ -1,0 +1,80 @@
+<%- include('partials/head', { title: 'Review & Send' }) %>
+<%- include('partials/topbar', { heading: 'Review & send — ' + campaign.name, back: '/campaigns/' + campaign.id }) %>
+
+<% if (!candidates.length) { %>
+  <p class="empty-note">
+    <% if (campaign.kind === 'followup') { %>
+      No overdue customers with an email address right now. 🎉
+    <% } else if (!campaign.audience.groupIds.length) { %>
+      This campaign has no groups selected — <a href="/campaigns/<%= campaign.id %>">pick an audience</a> first.
+    <% } else { %>
+      No customers in this campaign's groups have an email address.
+    <% } %>
+  </p>
+<% } else { %>
+<form method="POST" action="/campaigns/<%= campaign.id %>/send">
+  <div class="draft-layout">
+    <section class="panel">
+      <h2>Recipients (<span id="selCount"><%= candidates.filter(r => !r.inCooldown).length %></span> selected of <%= candidates.length %>)</h2>
+      <% if (campaign.kind === 'followup') { %>
+        <p class="hint">Customers contacted within the last <%= cooldownDays %> days are unchecked by default.</p>
+      <% } else { %>
+        <p class="hint">Promos ignore the follow-up cooldown, so everyone in the group is selected. The exclusion list still applies.</p>
+      <% } %>
+      <table class="customer-table">
+        <thead>
+          <tr><th></th><th>Customer</th><th>Email</th><th>Last order</th><th>Last contacted</th></tr>
+        </thead>
+        <tbody>
+          <% candidates.forEach(function (r) { %>
+          <tr>
+            <td><input type="checkbox" name="ids" value="<%= r.id %>" <%= r.inCooldown ? '' : 'checked' %> class="pick"></td>
+            <td class="name"><%= r.displayName %></td>
+            <td><%= r.email %></td>
+            <td><% if (r.lastOrderDate) { %><%= r.lastOrderDate %> <span class="muted">(<%= r.daysSinceOrder %>d)</span><% } else { %><span class="muted">never</span><% } %></td>
+            <td><% if (r.lastContacted) { %><%= r.lastContacted.slice(0, 10) %><% if (r.responded) { %> <span class="badge badge-active">responded</span><% } else if (r.inCooldown) { %> <span class="badge badge-overdue">cooldown</span><% } %><% } else { %><span class="muted">never</span><% } %></td>
+          </tr>
+          <% }); %>
+        </tbody>
+      </table>
+      <% if (excluded.length) { %>
+        <details class="unreachable">
+          <summary><%= excluded.length %> customer<%= excluded.length > 1 ? 's are' : ' is' %> excluded</summary>
+          <ul><% excluded.forEach(function (e) { %><li><%= e.displayName %><% if (e.email) { %> — <%= e.email %><% } %> <span class="muted">(<%= e.reason %>)</span></li><% }); %></ul>
+        </details>
+      <% } %>
+      <% if (unreachable.length) { %>
+        <details class="unreachable">
+          <summary><%= unreachable.length %> customer<%= unreachable.length > 1 ? 's have' : ' has' %> no email address</summary>
+          <ul><% unreachable.forEach(function (u) { %><li><%= u.displayName %><% if (u.phone) { %> — <%= u.phone %><% } %></li><% }); %></ul>
+        </details>
+      <% } %>
+    </section>
+
+    <section class="panel">
+      <h2>Preview — <%= preview.customerName %></h2>
+      <p class="hint">Subject: <strong><%= preview.subject %></strong></p>
+      <div class="email-preview"><%- preview.html %></div>
+    </section>
+  </div>
+
+  <div class="form-actions">
+    <button class="btn btn-primary" type="submit" id="sendBtn">Send to <span id="btnCount"></span> customers now</button>
+  </div>
+</form>
+
+<script>
+  const boxes = Array.from(document.querySelectorAll('.pick'));
+  const selCount = document.getElementById('selCount');
+  const btnCount = document.getElementById('btnCount');
+  const sendBtn = document.getElementById('sendBtn');
+  function update() {
+    const n = boxes.filter((b) => b.checked).length;
+    selCount.textContent = n;
+    btnCount.textContent = n;
+    sendBtn.disabled = n === 0;
+  }
+  boxes.forEach((b) => b.addEventListener('change', update));
+  update();
+</script>
+<% } %>

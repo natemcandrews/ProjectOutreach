@@ -1,0 +1,195 @@
+<%- include('partials/head', { title: group.name }) %>
+<%- include('partials/topbar', { heading: isNew ? 'New group' : group.name, back: '/groups' }) %>
+
+<% if (flash) { %>
+  <p class="flash <%= flash.ok ? 'flash-ok' : 'flash-err' %>"><%= flash.message %></p>
+<% } %>
+
+<% var f = group.filter; var action = isNew ? '/groups' : '/groups/' + group.id; %>
+
+<form method="POST" action="<%= action %>" class="settings-form" id="groupForm">
+  <section class="panel">
+    <h2>Group</h2>
+    <div class="grid-2">
+      <label>Name
+        <input type="text" name="name" value="<%= group.name %>" required>
+      </label>
+      <label>Description <span class="muted">(optional)</span>
+        <input type="text" name="description" value="<%= group.description %>">
+      </label>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>Rules</h2>
+    <label class="check">
+      <input type="checkbox" name="filterEnabled" <%= f.enabled ? 'checked' : '' %>>
+      Include everyone matching these rules
+    </label>
+    <p class="hint">Turn this off to build the group entirely by hand from the list below.</p>
+
+    <fieldset class="filter-fields">
+      <legend>Order status</legend>
+      <% [['overdue','Overdue'],['active','Active'],['never','Never ordered']].forEach(function (s) { %>
+        <label class="check">
+          <input type="checkbox" name="statuses" value="<%= s[0] %>" <%= f.statuses.indexOf(s[0]) >= 0 ? 'checked' : '' %>>
+          <%= s[1] %>
+        </label>
+      <% }); %>
+      <p class="hint">Leave all unchecked to match any status.</p>
+    </fieldset>
+
+    <div class="grid-4">
+      <label>Days since last order — at least
+        <input type="number" name="minDays" min="0" value="<%= f.minDays == null ? '' : f.minDays %>">
+      </label>
+      <label>— at most
+        <input type="number" name="maxDays" min="0" value="<%= f.maxDays == null ? '' : f.maxDays %>">
+      </label>
+      <label>Email contains
+        <input type="text" name="emailContains" value="<%= f.emailContains %>" placeholder="e.g. @acme.com">
+      </label>
+      <label>Name contains
+        <input type="text" name="nameContains" value="<%= f.nameContains %>">
+      </label>
+    </div>
+    <p class="hint">A day range only matches customers who have ordered before — customers who never ordered have no “days since”.</p>
+
+    <label class="check">
+      <input type="checkbox" name="requireEmail" <%= f.requireEmail ? 'checked' : '' %>>
+      Only include customers who have an email address
+    </label>
+  </section>
+
+  <div class="form-actions">
+    <button class="btn btn-primary" type="submit"><%= isNew ? 'Create group' : 'Save rules' %></button>
+    <% if (!isNew) { %><span class="campaign-status"><strong><%= memberCount %></strong> customers in this group</span><% } %>
+  </div>
+</form>
+
+<section class="panel">
+  <h2>Members</h2>
+  <% if (isNew) { %>
+    <p class="hint">The rules above pick people automatically once the group is created. Search here to hand-pick anyone else — they're saved with the group and stay in it even if the rules change later.</p>
+  <% } else { %>
+    <p class="hint">The rules above pick most of these. Use Add and Remove to pin individual customers in or out — those overrides survive rule changes.</p>
+  <% } %>
+
+  <% if (!customers.length) { %>
+    <p class="empty-note">
+      <% if (isNew) { %>
+        Couldn't load your customer list right now. You can still create the group from the rules above and hand-pick people afterwards.
+      <% } else { %>
+        No customers to show.
+      <% } %>
+    </p>
+  <% } else { %>
+  <div class="controls">
+    <input type="search" id="search" placeholder="Search customers…">
+    <select id="showFilter">
+      <% if (isNew) { %>
+        <option value="all">All customers</option>
+        <option value="picked">Hand-picked only</option>
+      <% } else { %>
+        <option value="members">In this group</option>
+        <option value="all">All customers</option>
+        <option value="overrides">Hand-picked only</option>
+      <% } %>
+    </select>
+    <span class="muted" id="rowCount"></span>
+  </div>
+
+  <table class="customer-table" id="memberTable" data-new="<%= isNew ? 'yes' : 'no' %>">
+    <thead>
+      <tr>
+        <% if (isNew) { %><th></th><% } %>
+        <th>Customer</th><th>Email</th><th>Last order</th><th>Status</th>
+        <% if (!isNew) { %><th>In group</th><th></th><% } %>
+      </tr>
+    </thead>
+    <tbody>
+      <% customers.forEach(function (c) { %>
+      <tr data-member="<%= c.inGroup ? 'yes' : 'no' %>" data-override="<%= c.override || '' %>">
+        <% if (isNew) { %>
+          <%# Bound to the create form above by id, so picks save with the group. %>
+          <td><input type="checkbox" class="pick" form="groupForm" name="memberIds" value="<%= c.id %>"></td>
+        <% } %>
+        <td class="name"><%= c.displayName %></td>
+        <td><%= c.email || '' %></td>
+        <td>
+          <% if (c.lastOrderDate) { %><%= c.lastOrderDate %> <span class="muted">(<%= c.daysSinceOrder %>d)</span><% } else { %><span class="muted">never</span><% } %>
+        </td>
+        <td><span class="badge badge-<%= c.status %>"><%= c.status %></span></td>
+        <% if (!isNew) { %>
+        <td>
+          <% if (c.inGroup) { %>
+            <span class="badge badge-active">yes</span>
+          <% } else { %>
+            <span class="muted">no</span>
+          <% } %>
+          <% if (c.override === 'member') { %><span class="badge badge-promo">added</span><% } %>
+          <% if (c.override === 'excluded') { %><span class="badge badge-overdue">removed</span><% } %>
+        </td>
+        <td>
+          <form method="POST" action="/groups/<%= group.id %>/membership" class="inline-form">
+            <input type="hidden" name="customerId" value="<%= c.id %>">
+            <input type="hidden" name="op" value="<%= c.inGroup ? 'remove' : 'add' %>">
+            <button class="btn btn-small" type="submit"><%= c.inGroup ? 'Remove' : 'Add' %></button>
+          </form>
+        </td>
+        <% } %>
+      </tr>
+      <% }); %>
+    </tbody>
+  </table>
+  <% } %>
+</section>
+
+<% if (!isNew) { %>
+<form method="POST" action="/groups/<%= group.id %>/delete" class="form-actions">
+  <button class="btn btn-danger" type="submit" onclick="return confirm('Delete this group? Campaigns using it will lose that audience.')">Delete group</button>
+</form>
+<% } %>
+
+<% if (customers.length) { %>
+<script>
+  // Client-side narrowing only — the group itself is resolved on the server.
+  const table = document.getElementById('memberTable');
+  const creating = table.dataset.new === 'yes';
+  const rows = Array.from(table.querySelectorAll('tbody tr'));
+  const search = document.getElementById('search');
+  const showFilter = document.getElementById('showFilter');
+  const rowCount = document.getElementById('rowCount');
+
+  const picked = (row) => {
+    const box = row.querySelector('.pick');
+    return Boolean(box && box.checked);
+  };
+
+  function apply() {
+    const q = search.value.trim().toLowerCase();
+    const show = showFilter.value;
+    let visible = 0;
+    rows.forEach((row) => {
+      const matchesText = !q || row.textContent.toLowerCase().includes(q);
+      const matchesShow =
+        show === 'all' ||
+        (show === 'members' && row.dataset.member === 'yes') ||
+        // A new group has no saved overrides yet, so "hand-picked" means ticked.
+        (show === 'overrides' && row.dataset.override) ||
+        (show === 'picked' && picked(row));
+      const on = matchesText && matchesShow;
+      row.hidden = !on;
+      if (on) visible += 1;
+    });
+    rowCount.textContent = creating
+      ? rows.filter(picked).length + ' hand-picked · ' + visible + ' shown'
+      : visible + ' shown';
+  }
+  search.addEventListener('input', apply);
+  showFilter.addEventListener('change', apply);
+  // Keep the count live, and let "Hand-picked only" drop rows as they're unticked.
+  if (creating) table.addEventListener('change', (e) => { if (e.target.classList.contains('pick')) apply(); });
+  apply();
+</script>
+<% } %>

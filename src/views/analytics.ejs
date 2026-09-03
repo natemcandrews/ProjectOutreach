@@ -1,0 +1,126 @@
+<%- include('partials/head', { title: 'Analytics' }) %>
+<%- include('partials/topbar', { heading: 'Outreach analytics', active: 'analytics' }) %>
+
+<% if (flash) { %>
+  <p class="flash <%= flash.ok ? 'flash-ok' : 'flash-err' %>"><%= flash.message %></p>
+<% } %>
+
+<section class="action-bar">
+  <form method="GET" action="/analytics" class="inline-form">
+    <label class="inline-label">Campaign
+      <select name="campaign" onchange="this.form.submit()">
+        <option value="all" <%= selectedCampaign === 'all' ? 'selected' : '' %>>All campaigns</option>
+        <% campaigns.forEach(function (c) { %>
+          <option value="<%= c.id %>" <%= selectedCampaign === c.id ? 'selected' : '' %>><%= c.name %></option>
+        <% }); %>
+      </select>
+    </label>
+  </form>
+  <form method="POST" action="/analytics/scan" class="inline-form">
+    <button class="btn" type="submit">Check inbox for responses</button>
+  </form>
+  <span class="campaign-status muted">Replies are matched by sender address, so they count toward whichever campaign contacted that customer.</span>
+</section>
+
+<section class="tiles">
+  <div class="tile">
+    <div class="tile-label">Reorder revenue</div>
+    <div class="tile-value"><%= fmt(totals.reorderRevenue) %></div>
+    <div class="tile-note"><%= totals.reorderCustomers %> reorder response<%= totals.reorderCustomers === 1 ? '' : 's' %> × their last invoice</div>
+  </div>
+  <div class="tile">
+    <div class="tile-label">Response rate</div>
+    <div class="tile-value"><%= totals.responseRate %>%</div>
+    <div class="tile-note"><%= totals.responses %> of <%= totals.customersContacted %> responded</div>
+  </div>
+  <div class="tile">
+    <div class="tile-label">Emails sent</div>
+    <div class="tile-value"><%= totals.emailsSent %></div>
+    <div class="tile-note"><%= totals.customersContacted %> customers contacted</div>
+  </div>
+</section>
+
+<% if (monthly.length) { %>
+<section class="panel">
+  <h2>Reorder revenue by month</h2>
+  <%
+    const W = 640, H = 200, PAD = { t: 24, r: 8, b: 24, l: 8 };
+    const plotW = W - PAD.l - PAD.r, plotH = H - PAD.t - PAD.b;
+    const maxRev = Math.max(...monthly.map(m => m.revenue));
+    const n = monthly.length;
+    const slot = plotW / n;
+    const barW = Math.min(48, Math.max(8, slot * 0.6));
+  %>
+  <div class="chart-scroll">
+    <svg viewBox="0 0 <%= W %> <%= H %>" role="img" aria-label="Bar chart of reorder revenue by month" class="revenue-chart">
+      <line x1="<%= PAD.l %>" y1="<%= PAD.t + plotH %>" x2="<%= W - PAD.r %>" y2="<%= PAD.t + plotH %>" class="chart-baseline"/>
+      <% monthly.forEach(function (m, i) {
+        const h = maxRev ? Math.max(2, (m.revenue / maxRev) * plotH) : 2;
+        const x = PAD.l + slot * i + (slot - barW) / 2;
+        const y = PAD.t + plotH - h;
+        const r = Math.min(4, barW / 2, h);
+      %>
+      <path class="chart-bar"
+        d="M<%= x %>,<%= y + h %> V<%= y + r %> Q<%= x %>,<%= y %> <%= x + r %>,<%= y %> H<%= x + barW - r %> Q<%= x + barW %>,<%= y %> <%= x + barW %>,<%= y + r %> V<%= y + h %> Z">
+        <title><%= m.month %>: <%= fmt(m.revenue) %></title>
+      </path>
+      <% if (n <= 12) { %>
+      <text class="chart-value" x="<%= x + barW / 2 %>" y="<%= y - 6 %>" text-anchor="middle"><%= fmt(m.revenue) %></text>
+      <% } %>
+      <text class="chart-label" x="<%= x + barW / 2 %>" y="<%= PAD.t + plotH + 16 %>" text-anchor="middle"><%= m.month %></text>
+      <% }); %>
+    </svg>
+  </div>
+</section>
+<% } %>
+
+<section class="panel">
+  <h2>Contacted customers</h2>
+  <% if (!rows.length) { %>
+    <p class="muted">No outreach emails have been sent yet — analytics will populate after the first send.</p>
+  <% } else { %>
+  <table class="customer-table">
+    <thead>
+      <tr>
+        <th>Customer</th>
+        <th class="num">Emails sent</th>
+        <th>Last contacted</th>
+        <th>Response</th>
+        <th class="num">Reorder value</th>
+        <th></th>
+      </tr>
+    </thead>
+    <tbody>
+      <% rows.forEach(function (r) { %>
+      <tr>
+        <td class="name"><%= r.name %><br><span class="muted"><%= r.email %></span></td>
+        <td class="num"><%= r.emailsSent %></td>
+        <td><%= r.lastSentAt.slice(0, 10) %></td>
+        <td>
+          <% if (r.response) { %>
+            <% if (r.response.kind === 'reorder') { %>
+              <span class="badge badge-active">✓ Reorder</span>
+            <% } else if (r.response.kind === 'new-order') { %><span class="badge badge-active">✓ New order</span>
+            <% } else { %><span class="badge badge-active">✓ Replied</span><% } %>
+            <span class="muted"><%= r.response.respondedAt.slice(0, 10) %> · <%= r.response.source %></span>
+          <% } else { %>
+            <span class="muted">—</span>
+          <% } %>
+        </td>
+        <td class="num">
+          <% if (r.reorderValue) { %><%= fmt(r.reorderValue) %><br><span class="muted">last invoice <%= r.reorderInvoice.txnDate %></span>
+          <% } else { %><span class="muted">—</span><% } %>
+        </td>
+        <td>
+          <form method="POST" action="/responses/manual" class="inline-form">
+            <input type="hidden" name="customerId" value="<%= r.customerId %>">
+            <input type="hidden" name="email" value="<%= r.email %>">
+            <button class="btn btn-small" type="submit"><%= r.hasManualResponse ? 'Unmark responded' : 'Mark responded' %></button>
+          </form>
+        </td>
+      </tr>
+      <% }); %>
+    </tbody>
+  </table>
+  <% } %>
+</section>

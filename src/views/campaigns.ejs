@@ -1,0 +1,54 @@
+<%- include('partials/head', { title: 'Campaigns' }) %>
+<%- include('partials/topbar', { heading: 'Email campaigns', active: 'campaigns' }) %>
+
+<% if (flash) { %>
+  <p class="flash <%= flash.ok ? 'flash-ok' : 'flash-err' %>"><%= flash.message %></p>
+<% } %>
+
+<% if (!outreachConfigured) { %>
+  <p class="flash flash-err">Outreach email isn't configured yet — add your SMTP details in <a href="/settings">Settings</a> before sending anything.</p>
+<% } %>
+
+<section class="action-bar">
+  <a class="btn btn-primary" href="/campaigns/new">New campaign</a>
+  <span class="campaign-status muted">The order follow-up campaign always runs; promo campaigns send to the customer groups you pick.</span>
+</section>
+
+<table class="customer-table">
+  <thead>
+    <tr>
+      <th>Campaign</th><th>Audience</th><th>Schedule</th><th>Next run</th><th>Last run</th><th>Sent</th><th></th>
+    </tr>
+  </thead>
+  <tbody>
+    <% campaigns.forEach(function (c) { %>
+    <tr>
+      <td class="name">
+        <a href="/campaigns/<%= c.id %>"><%= c.name %></a>
+        <% if (c.kind === 'followup') { %><span class="badge badge-active">standing</span><% } else { %><span class="badge badge-promo">promo</span><% } %>
+        <% if (!c.enabled) { %><span class="badge badge-never">paused</span><% } %>
+      </td>
+      <td><%= c.audienceSummary %></td>
+      <td><%= c.scheduleSummary %></td>
+      <td><% if (c.nextRun) { %><%= c.nextRun %><% } else { %><span class="muted">—</span><% } %></td>
+      <td>
+        <% if (c.lastError) { %>
+          <span class="badge badge-overdue">issue</span> <span class="muted"><%= c.lastError %></span>
+        <% } else if (c.lastFiredAt) { %>
+          <%= c.lastFiredAt.slice(0, 10) %>
+          <% if (c.lastRunCount != null) { %><span class="muted">(<%= c.lastRunCount %> sent)</span><% } %>
+        <% } else { %>
+          <span class="muted">never</span>
+        <% } %>
+      </td>
+      <td><%= c.sendCount %></td>
+      <td>
+        <form method="POST" action="/campaigns/<%= c.id %>/toggle" class="inline-form">
+          <button class="btn btn-small" type="submit"><%= c.enabled ? 'Pause' : 'Resume' %></button>
+        </form>
+        <a class="btn btn-small" href="/campaigns/<%= c.id %>/draft">Review &amp; send</a>
+      </td>
+    </tr>
+    <% }); %>
+  </tbody>
+</table>

@@ -1,0 +1,397 @@
+:root {
+  color-scheme: light;
+  --page: #f9f9f7;
+  --surface: #fcfcfb;
+  --text-primary: #0b0b0b;
+  --text-secondary: #52514e;
+  --muted: #898781;
+  --hairline: #e1e0d9;
+  --border: rgba(11, 11, 11, 0.10);
+  --status-critical: #d03b3b;
+  --status-good: #006300;
+  --accent: #2a78d6;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --page: #0d0d0d;
+    --surface: #1a1a19;
+    --text-primary: #ffffff;
+    --text-secondary: #c3c2b7;
+    --muted: #898781;
+    --hairline: #2c2c2a;
+    --border: rgba(255, 255, 255, 0.10);
+    --status-critical: #d03b3b;
+    --status-good: #0ca30c;
+    --accent: #3987e5;
+  }
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  padding: 24px;
+  background: var(--page);
+  color: var(--text-primary);
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+h1 { font-size: 20px; margin: 0; }
+
+a { color: var(--accent); }
+
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-bottom: 20px;
+}
+
+.topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.fetched-at { color: var(--muted); font-size: 12px; }
+
+.btn {
+  display: inline-block;
+  padding: 6px 14px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text-primary);
+  text-decoration: none;
+  font-size: 13px;
+}
+.btn:hover { border-color: var(--muted); }
+.btn-primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+
+/* Summary tiles */
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.tile {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 14px 16px;
+}
+
+.tile-label { color: var(--text-secondary); font-size: 12px; }
+.tile-value { font-size: 30px; font-weight: 600; margin-top: 2px; }
+.tile-note { color: var(--muted); font-size: 12px; }
+.tile-critical .tile-value { color: var(--status-critical); }
+
+/* Filters */
+.controls {
+  display: flex;
+  gap: 12px;
+  margin-bottom: 12px;
+  flex-wrap: wrap;
+}
+
+.controls input[type="search"],
+.controls select {
+  padding: 7px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text-primary);
+  font: inherit;
+}
+.controls input[type="search"] { flex: 1; min-width: 220px; }
+
+.range-inputs {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.range-inputs label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.range-inputs input[type="number"] {
+  width: 72px;
+  padding: 7px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text-primary);
+  font: inherit;
+}
+
+.filter-count {
+  margin-left: auto;
+  align-self: center;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+/* Table */
+.customer-table {
+  width: 100%;
+  border-collapse: collapse;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.customer-table th,
+.customer-table td {
+  text-align: left;
+  padding: 9px 12px;
+  border-bottom: 1px solid var(--hairline);
+}
+
+.customer-table th {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+  background: var(--surface);
+}
+
+.customer-table tbody tr:last-child td { border-bottom: none; }
+.customer-table td.name { font-weight: 500; }
+.customer-table .num { text-align: right; font-variant-numeric: tabular-nums; }
+.muted { color: var(--muted); }
+
+/* Status badges — icon + label, never color alone */
+.badge {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.badge-overdue { color: var(--status-critical); border: 1px solid currentColor; }
+.badge-active  { color: var(--status-good); border: 1px solid currentColor; }
+.badge-never   { color: var(--muted); border: 1px solid currentColor; }
+.badge-emailed { color: var(--accent); border: 1px solid currentColor; }
+
+.empty-note { color: var(--muted); text-align: center; padding: 24px; }
+
+/* Action bar */
+.action-bar {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  margin-bottom: 20px;
+}
+.campaign-status { font-size: 13px; color: var(--text-secondary); }
+
+/* Panels & forms (settings, draft) */
+.panel {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 18px 20px;
+  margin-bottom: 16px;
+}
+.panel h2 { font-size: 15px; margin: 0 0 4px; }
+.hint { color: var(--muted); font-size: 12px; margin: 0 0 12px; }
+.hint-inline { color: var(--muted); font-weight: 400; font-size: 12px; }
+.hint code { background: var(--page); padding: 1px 4px; border-radius: 3px; }
+
+.settings-form { max-width: 760px; }
+/* Pages that put the form beside a preview manage their own widths. */
+.settings-form-wide { max-width: none; }
+.settings-form label {
+  display: block;
+  margin-bottom: 12px;
+  font-size: 13px;
+  font-weight: 500;
+}
+.settings-form input[type="text"],
+.settings-form input[type="email"],
+.settings-form input[type="password"],
+.settings-form input[type="number"],
+.settings-form input[type="time"],
+.settings-form select,
+.settings-form textarea {
+  display: block;
+  width: 100%;
+  margin-top: 4px;
+  padding: 7px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--page);
+  color: var(--text-primary);
+  font: inherit;
+}
+.settings-form textarea { resize: vertical; }
+.settings-form label[hidden] { display: none; } /* beats the label display:block above */
+.settings-form label.check { display: flex; align-items: center; gap: 8px; font-weight: 400; }
+.settings-form label.check input { width: auto; margin: 0; }
+.inline-num { display: inline-flex; align-items: center; gap: 6px; }
+.inline-num input { display: inline-block !important; width: 80px !important; }
+
+.grid-2 { display: grid; grid-template-columns: 2fr 1fr; gap: 12px; }
+.grid-4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; }
+
+.form-actions { display: flex; gap: 10px; margin: 16px 0 32px; }
+.form-actions .btn { font: inherit; font-size: 13px; cursor: pointer; }
+
+.flash {
+  padding: 10px 14px;
+  border-radius: 6px;
+  border: 1px solid;
+  font-size: 13px;
+}
+.flash-ok { color: var(--status-good); border-color: currentColor; }
+.flash-err { color: var(--status-critical); border-color: currentColor; }
+
+/* Draft page */
+.draft-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(280px, 2fr);
+  gap: 16px;
+  align-items: start;
+}
+@media (max-width: 900px) { .draft-layout { grid-template-columns: 1fr; } }
+
+/* Campaign editor: fields stay at a readable measure, the preview gets enough
+   room for the 560px-wide email instead of being squeezed by the form's cap. */
+.draft-layout-form {
+  max-width: 1440px;
+  grid-template-columns: minmax(0, 1fr) minmax(320px, 640px);
+}
+.draft-layout-form > .draft-col { max-width: 760px; }
+@media (max-width: 1100px) {
+  .draft-layout-form { grid-template-columns: 1fr; }
+  .draft-layout-form > .draft-col { max-width: none; }
+}
+
+.email-preview {
+  border: 1px solid var(--hairline);
+  border-radius: 6px;
+  background: #ffffff;
+  color: #222222;
+  padding: 16px;
+  overflow-x: auto;
+}
+.unreachable { margin-top: 12px; font-size: 13px; color: var(--text-secondary); }
+.unreachable summary { cursor: pointer; }
+
+/* Exclusions */
+.inline-form { display: inline; }
+.btn-small { padding: 2px 10px; font-size: 12px; cursor: pointer; font: inherit; }
+.exclusion-list { list-style: none; padding: 0; margin: 0 0 12px; }
+.exclusion-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--hairline);
+  font-size: 13px;
+}
+.exclusion-list li:last-child { border-bottom: none; }
+.add-pattern { display: flex; gap: 8px; margin-bottom: 20px; }
+.add-pattern input { flex: 1; max-width: 280px; margin-top: 0 !important; display: inline-block !important; }
+.settings-form h3 { font-size: 13px; margin: 16px 0 4px; }
+
+/* Analytics chart */
+.chart-scroll { overflow-x: auto; }
+.revenue-chart { width: 100%; max-width: 760px; height: auto; display: block; }
+.chart-bar { fill: var(--accent); }
+.chart-baseline { stroke: var(--hairline); stroke-width: 1; }
+.chart-value { fill: var(--text-primary); font-size: 11px; font-weight: 600; }
+.chart-label { fill: var(--muted); font-size: 10px; }
+
+/* Connect / error pages */
+.connect-page {
+  max-width: 440px;
+  margin: 12vh auto;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 32px;
+  text-align: center;
+}
+.connect-page p { color: var(--text-secondary); }
+.connect-page .btn { margin: 6px 4px 0; }
+.error-message { color: var(--status-critical); }
+.error-detail {
+  text-align: left;
+  overflow-x: auto;
+  background: var(--page);
+  border: 1px solid var(--hairline);
+  border-radius: 6px;
+  padding: 10px;
+  font-size: 12px;
+}
+
+/* ---------- campaigns & groups ---------- */
+
+/* Current section in the topbar nav */
+.btn-active {
+  border-color: var(--accent);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.btn-danger { color: var(--status-critical); border-color: currentColor; }
+
+.badge-promo { color: var(--accent); border: 1px solid currentColor; }
+
+/* Checkbox list of groups in the campaign editor */
+.group-picker {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 4px 16px;
+  margin-bottom: 12px;
+}
+
+/* Group rule fieldset — the browser default border is too loud next to panels */
+.filter-fields {
+  border: 1px solid var(--hairline);
+  border-radius: 6px;
+  padding: 10px 12px;
+  margin: 0 0 12px;
+}
+.filter-fields legend {
+  font-size: 12px;
+  color: var(--text-secondary);
+  padding: 0 4px;
+}
+.filter-fields label.check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-right: 16px;
+  font-weight: 400;
+}
+.filter-fields .hint { margin: 8px 0 0; }
+
+/* Label wrapping a select inside a horizontal action bar */
+.inline-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--text-secondary);
+}

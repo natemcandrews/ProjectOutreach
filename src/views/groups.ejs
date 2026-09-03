@@ -1,0 +1,41 @@
+<%- include('partials/head', { title: 'Customer Groups' }) %>
+<%- include('partials/topbar', { heading: 'Customer groups', active: 'groups' }) %>
+
+<% if (flash) { %>
+  <p class="flash <%= flash.ok ? 'flash-ok' : 'flash-err' %>"><%= flash.message %></p>
+<% } %>
+
+<section class="action-bar">
+  <a class="btn btn-primary" href="/groups/new">New group</a>
+  <span class="campaign-status muted">Groups are reusable audiences — build one here, then attach it to any campaign.</span>
+</section>
+
+<% if (!groups.length) { %>
+  <p class="empty-note">No groups yet. Create one to target a promo at part of your customer list.</p>
+<% } else { %>
+<table class="customer-table">
+  <thead>
+    <tr><th>Group</th><th>Rules</th><th>Customers</th><th>Used by</th><th></th></tr>
+  </thead>
+  <tbody>
+    <% groups.forEach(function (g) { %>
+    <tr>
+      <td class="name">
+        <a href="/groups/<%= g.id %>"><%= g.name %></a>
+        <% if (g.description) { %><div class="muted"><%= g.description %></div><% } %>
+      </td>
+      <td><%= g.ruleSummary %></td>
+      <td><%= g.matchCount %></td>
+      <td>
+        <% if (g.usedBy.length) { %>
+          <%= g.usedBy.join(', ') %>
+        <% } else { %>
+          <span class="muted">no campaigns</span>
+        <% } %>
+      </td>
+      <td><a class="btn btn-small" href="/groups/<%= g.id %>">Edit</a></td>
+    </tr>
+    <% }); %>
+  </tbody>
+</table>
+<% } %>

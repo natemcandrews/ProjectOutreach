@@ -1,0 +1,20 @@
+{
+  "name": "project-outreach",
+  "version": "0.1.0",
+  "description": "Dashboard for QuickBooks Online customer follow-up — shows last order date per customer",
+  "main": "src/server.js",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node src/server.js"
+  },
+  "dependencies": {
+    "dotenv": "^16.4.5",
+    "ejs": "^3.1.10",
+    "express": "^4.19.2",
+    "imapflow": "^1.4.8",
+    "intuit-oauth": "^4.1.1",
+    "nodemailer": "^9.0.3"
+  }
+}

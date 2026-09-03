@@ -1,0 +1,139 @@
+<%- include('partials/head', { title: 'Settings' }) %>
+<%- include('partials/topbar', { heading: 'Outreach settings', active: 'settings' }) %>
+
+<% if (flash) { %>
+  <p class="flash <%= flash.ok ? 'flash-ok' : 'flash-err' %>"><%= flash.message %></p>
+<% } %>
+
+<form method="POST" action="/settings" class="settings-form">
+  <section class="panel">
+    <h2>Outreach email account</h2>
+    <p class="hint">Emails are sent from this address, and customer replies (including the reorder buttons) come back to it.</p>
+
+    <label>Outreach email address
+      <input type="email" name="outreachEmail" value="<%= settings.outreachEmail %>" placeholder="sales@yourcompany.com" required>
+    </label>
+
+    <label>Provider preset
+      <select id="preset">
+        <option value="">Custom</option>
+        <option value="outlook">Outlook / Microsoft 365</option>
+        <option value="gmail">Gmail</option>
+      </select>
+    </label>
+
+    <div class="grid-2">
+      <label>SMTP host
+        <input type="text" name="smtpHost" id="smtpHost" value="<%= settings.smtp.host %>" placeholder="smtp.office365.com" required>
+      </label>
+      <label>Port
+        <input type="number" name="smtpPort" id="smtpPort" value="<%= settings.smtp.port %>">
+      </label>
+    </div>
+    <label class="check">
+      <input type="checkbox" name="smtpSecure" id="smtpSecure" <%= settings.smtp.secure ? 'checked' : '' %>>
+      Use implicit TLS (port 465). Leave unchecked for STARTTLS on 587.
+    </label>
+    <div class="grid-2">
+      <label>IMAP host <span class="hint-inline">(for reading responses; uses the SMTP username/password)</span>
+        <input type="text" name="imapHost" id="imapHost" value="<%= settings.imap.host %>" placeholder="outlook.office365.com">
+      </label>
+      <label>IMAP port
+        <input type="number" name="imapPort" id="imapPort" value="<%= settings.imap.port %>">
+      </label>
+    </div>
+    <div class="grid-2">
+      <label>SMTP username
+        <input type="text" name="smtpUser" value="<%= settings.smtp.user %>" placeholder="usually the email address">
+      </label>
+      <label>SMTP password <% if (hasPassword) { %><span class="hint-inline">(saved — leave blank to keep)</span><% } %>
+        <input type="password" name="smtpPass" autocomplete="new-password" placeholder="<%= hasPassword ? '••••••••' : 'app password' %>">
+      </label>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>Follow-up window</h2>
+    <p class="hint">How long a customer can go without ordering before the dashboard flags them as overdue. This drives the Overdue tile, the status badges, and who the campaign and draft screens pick up.</p>
+    <label>Mark a customer overdue after
+      <span class="inline-num"><input type="number" name="overdueDays" min="1" step="1" value="<%= settings.overdueDays %>" required> days without an order</span>
+    </label>
+    <p class="hint">Common choices: 90 (a quarter), 183 (six months), 365 (a year).</p>
+  </section>
+
+  <section class="panel">
+    <h2>Cooldown</h2>
+    <label>Don't email the same customer again within
+      <span class="inline-num"><input type="number" name="cooldownDays" min="0" value="<%= settings.cooldownDays %>"> days</span>
+    </label>
+    <p class="hint">Applies to the order follow-up campaign. Promo campaigns ignore it — they still honor the exclusion list below.</p>
+    <p class="hint">Email wording and send schedules now live in <a href="/campaigns">Campaigns</a>.</p>
+  </section>
+
+  <div class="form-actions">
+    <button class="btn btn-primary" type="submit">Save settings</button>
+    <button class="btn" type="submit" formaction="/settings/test">Save &amp; send test email</button>
+  </div>
+</form>
+
+<section class="panel settings-form" id="exclusions">
+  <h2>Exclusions</h2>
+  <p class="hint">Excluded customers are always skipped — by the recurring campaign and by manual sends. Useful when several contacts share a parent company.</p>
+
+  <h3>Email patterns</h3>
+  <p class="hint">A customer is excluded when their email <em>contains</em> any pattern below (case-insensitive). E.g. <code>company1.com</code> excludes <code>name@company1.com</code>.</p>
+  <% if (settings.exclusions.patterns.length) { %>
+    <ul class="exclusion-list">
+      <% settings.exclusions.patterns.forEach(function (p) { %>
+        <li>
+          <code><%= p %></code>
+          <form method="POST" action="/exclusions/patterns/remove" class="inline-form">
+            <input type="hidden" name="pattern" value="<%= p %>">
+            <button class="btn btn-small" type="submit">Remove</button>
+          </form>
+        </li>
+      <% }); %>
+    </ul>
+  <% } else { %>
+    <p class="muted">No email patterns yet.</p>
+  <% } %>
+  <form method="POST" action="/exclusions/patterns/add" class="inline-form add-pattern">
+    <input type="text" name="pattern" placeholder="company1.com" required>
+    <button class="btn" type="submit">Add pattern</button>
+  </form>
+
+  <h3>Excluded customers</h3>
+  <p class="hint">Add customers from the dashboard using the row's Exclude button.</p>
+  <% if (settings.exclusions.customers.length) { %>
+    <ul class="exclusion-list">
+      <% settings.exclusions.customers.forEach(function (c) { %>
+        <li>
+          <%= c.name || ('Customer #' + c.id) %>
+          <form method="POST" action="/exclusions/customers/remove" class="inline-form">
+            <input type="hidden" name="id" value="<%= c.id %>">
+            <button class="btn btn-small" type="submit">Remove</button>
+          </form>
+        </li>
+      <% }); %>
+    </ul>
+  <% } else { %>
+    <p class="muted">No individually excluded customers.</p>
+  <% } %>
+</section>
+
+<script>
+  const presets = {
+    outlook: { host: 'smtp.office365.com', port: 587, secure: false, imapHost: 'outlook.office365.com', imapPort: 993 },
+    gmail: { host: 'smtp.gmail.com', port: 587, secure: false, imapHost: 'imap.gmail.com', imapPort: 993 },
+  };
+  document.getElementById('preset').addEventListener('change', (e) => {
+    const p = presets[e.target.value];
+    if (!p) return;
+    document.getElementById('smtpHost').value = p.host;
+    document.getElementById('smtpPort').value = p.port;
+    document.getElementById('smtpSecure').checked = p.secure;
+    document.getElementById('imapHost').value = p.imapHost;
+    document.getElementById('imapPort').value = p.imapPort;
+  });
+
+</script>

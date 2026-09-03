@@ -1,0 +1,29 @@
+<%
+  // heading — the page's <h1>
+  // active  — nav key to highlight: dashboard | campaigns | groups | analytics | settings
+  // back    — when set, replaces the nav with a single back link (focused sub-pages)
+  // note    — small muted text shown before the actions, e.g. "Data as of ..."
+  // refresh — show the QBO refresh link
+  const navKey = typeof active !== 'undefined' ? active : '';
+  const backTo = typeof back !== 'undefined' ? back : null;
+  const noteText = typeof note !== 'undefined' ? note : '';
+  const showRefresh = typeof refresh !== 'undefined' ? refresh : false;
+  const cls = (key) => 'btn' + (navKey === key ? ' btn-active' : '');
+%>
+<header class="topbar">
+  <h1><%= heading %></h1>
+  <div class="topbar-actions">
+    <% if (noteText) { %><span class="fetched-at"><%= noteText %></span><% } %>
+    <% if (backTo) { %>
+      <a class="btn" href="<%= backTo %>">← Back</a>
+    <% } else { %>
+      <% if (showRefresh) { %><a class="btn" href="/?refresh=1">Refresh data</a><% } %>
+      <a class="<%= cls('dashboard') %>" href="/">Dashboard</a>
+      <a class="<%= cls('campaigns') %>" href="/campaigns">Campaigns</a>
+      <a class="<%= cls('groups') %>" href="/groups">Groups</a>
+      <a class="<%= cls('analytics') %>" href="/analytics">Analytics</a>
+      <a class="<%= cls('settings') %>" href="/settings">Settings</a>
+      <a class="btn" href="/disconnect">Disconnect</a>
+    <% } %>
+  </div>
+</header>

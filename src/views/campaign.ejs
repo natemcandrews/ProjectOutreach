@@ -1,0 +1,183 @@
+<%- include('partials/head', { title: campaign.name }) %>
+<%- include('partials/topbar', { heading: isNew ? 'New campaign' : campaign.name, back: '/campaigns' }) %>
+
+<% if (flash) { %>
+  <p class="flash <%= flash.ok ? 'flash-ok' : 'flash-err' %>"><%= flash.message %></p>
+<% } %>
+
+<%
+  var isFollowUp = campaign.kind === 'followup';
+  var schedule = campaign.schedule || { type: 'none' };
+  var mode = schedule.mode === 'weekday' ? 'weekday' : 'dayOfMonth';
+  var action = isNew ? '/campaigns' : '/campaigns/' + campaign.id;
+%>
+
+<form method="POST" action="<%= action %>" class="settings-form settings-form-wide">
+  <div class="draft-layout draft-layout-form">
+    <div class="draft-col">
+      <section class="panel">
+        <h2>Campaign</h2>
+        <label>Name
+          <input type="text" name="name" value="<%= campaign.name %>" required>
+        </label>
+        <% if (isFollowUp) { %>
+          <p class="hint">This is the standing order follow-up campaign. It always targets overdue customers and can't be deleted — pause it instead.</p>
+        <% } %>
+        <label class="check">
+          <input type="checkbox" name="enabled" <%= campaign.enabled ? 'checked' : '' %>>
+          Let this campaign send on its schedule
+        </label>
+        <p class="hint">Unchecking this only stops automatic sends. You can still review and send by hand at any time.</p>
+      </section>
+
+      <section class="panel">
+        <h2>Email</h2>
+        <p class="hint">Placeholders: <code>{{name}}</code>, <code>{{lastOrderDate}}</code>, <code>{{daysSince}}</code>.</p>
+        <label>Subject
+          <input type="text" name="templateSubject" value="<%= campaign.template.subject %>" required>
+        </label>
+        <label>Body
+          <textarea name="templateBody" rows="12" required><%= campaign.template.body %></textarea>
+        </label>
+        <label class="check">
+          <input type="checkbox" name="includeCtas" <%= campaign.includeCtas ? 'checked' : '' %>>
+          Add the “Reorder now” and “Request a new order” buttons below the message
+        </label>
+        <p class="hint">Replies to those buttons are what the inbox scan classifies as reorders. Leave it off for promos and put your own links in the body.</p>
+      </section>
+
+      <section class="panel">
+        <h2>Audience</h2>
+        <% if (isFollowUp) { %>
+          <p class="hint">Always overdue customers who are outside the cooldown window and haven't replied. Pick groups to narrow it further, or leave them all unchecked for every overdue customer.</p>
+        <% } else { %>
+          <p class="hint">Promo campaigns send to the customer groups you pick here. They skip the cooldown window but always honor the exclusion list.</p>
+        <% } %>
+        <% if (!groups.length) { %>
+          <p class="empty-note">No customer groups yet — <a href="/groups/new">create one</a> to choose who gets this.</p>
+        <% } else { %>
+          <div class="group-picker">
+            <% groups.forEach(function (g) { %>
+              <label class="check">
+                <input type="checkbox" name="groupIds" value="<%= g.id %>" <%= campaign.audience.groupIds.indexOf(g.id) >= 0 ? 'checked' : '' %>>
+                <%= g.name %> <span class="muted">(<%= g.matchCount %> customers)</span>
+              </label>
+            <% }); %>
+          </div>
+        <% } %>
+        <% if (!isFollowUp && !campaign.audience.groupIds.length) { %>
+          <p class="hint">No groups selected — this campaign has no recipients.</p>
+        <% } %>
+      </section>
+
+      <section class="panel">
+        <h2>Schedule</h2>
+        <label>When to send
+          <select name="scheduleType" id="scheduleType">
+            <option value="none" <%= schedule.type === 'none' ? 'selected' : '' %>>Only when I send it by hand</option>
+            <% if (isFollowUp) { %>
+              <option value="monthly" <%= schedule.type === 'monthly' ? 'selected' : '' %>>Every month</option>
+            <% } else { %>
+              <option value="once" <%= schedule.type === 'once' ? 'selected' : '' %>>Once, at a set date and time</option>
+            <% } %>
+          </select>
+        </label>
+
+        <% if (isFollowUp) { %>
+          <div id="monthlyFields">
+            <div class="grid-4">
+              <label>Repeat
+                <select name="scheduleMode" id="scheduleMode">
+                  <option value="dayOfMonth" <%= mode === 'dayOfMonth' ? 'selected' : '' %>>On a day of the month</option>
+                  <option value="weekday" <%= mode === 'weekday' ? 'selected' : '' %>>On a weekday of the month</option>
+                </select>
+              </label>
+              <label id="dayOfMonthField">Day of month (1–28)
+                <input type="number" name="scheduleDayOfMonth" min="1" max="28" value="<%= schedule.dayOfMonth || 1 %>">
+              </label>
+              <label id="weekOrdinalField">Week
+                <select name="scheduleWeekOrdinal">
+                  <% [[1,'First'],[2,'Second'],[3,'Third'],[4,'Fourth'],[-1,'Last']].forEach(function (o) { %>
+                    <option value="<%= o[0] %>" <%= Number(schedule.weekOrdinal || 1) === o[0] ? 'selected' : '' %>><%= o[1] %></option>
+                  <% }); %>
+                </select>
+              </label>
+              <label id="dayOfWeekField">Weekday
+                <select name="scheduleDayOfWeek">
+                  <% ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'].forEach(function (d, i) { %>
+                    <option value="<%= i %>" <%= Number(schedule.dayOfWeek == null ? 1 : schedule.dayOfWeek) === i ? 'selected' : '' %>><%= d %></option>
+                  <% }); %>
+                </select>
+              </label>
+              <label>Time
+                <input type="time" name="scheduleTime" value="<%= schedule.time || '09:00' %>">
+              </label>
+            </div>
+            <p class="hint">Runs once a month — either on a fixed date (the 1st) or on a weekday of the month (the first Monday).</p>
+          </div>
+        <% } else { %>
+          <div id="onceFields">
+            <label>Date and time
+              <input type="datetime-local" name="scheduleRunAt" value="<%= schedule.runAt || '' %>">
+            </label>
+            <% if (schedule.firedAt) { %>
+              <p class="hint">Already sent on <%= schedule.firedAt.slice(0, 10) %>. Set a new date to send it again.</p>
+            <% } else { %>
+              <p class="hint">Fires once, within a minute of the time you pick. If the server is offline for more than a day past it, the send is skipped rather than sent late.</p>
+            <% } %>
+          </div>
+        <% } %>
+        <p class="hint">Currently: <strong><%= scheduleSummary %></strong><% if (nextRun) { %> — next run <%= nextRun %><% } %></p>
+      </section>
+
+      <div class="form-actions">
+        <button class="btn btn-primary" type="submit">Save campaign</button>
+        <% if (!isNew) { %>
+          <button class="btn" type="submit" formaction="/campaigns/<%= campaign.id %>/test">Save &amp; send test email</button>
+          <a class="btn" href="/campaigns/<%= campaign.id %>/draft">Review &amp; send now</a>
+        <% } %>
+      </div>
+    </div>
+
+    <section class="panel">
+      <h2>Preview</h2>
+      <% if (preview) { %>
+        <p class="hint">Subject: <strong><%= preview.subject %></strong></p>
+        <p class="hint muted">Rendered for <%= preview.customerName %>. Save to refresh.</p>
+        <div class="email-preview"><%- preview.html %></div>
+      <% } else { %>
+        <p class="empty-note">Save the campaign to see a preview.</p>
+      <% } %>
+    </section>
+  </div>
+</form>
+
+<% if (!isNew && !isFollowUp) { %>
+  <form method="POST" action="/campaigns/<%= campaign.id %>/delete" class="form-actions">
+    <button class="btn btn-danger" type="submit" onclick="return confirm('Delete this campaign? Its send history stays in the log.')">Delete campaign</button>
+  </form>
+<% } %>
+
+<script>
+  // Only show the fields the selected schedule type actually uses.
+  const scheduleType = document.getElementById('scheduleType');
+  const scheduleMode = document.getElementById('scheduleMode');
+  const modeFields = {
+    dayOfMonth: ['dayOfMonthField'],
+    weekday: ['weekOrdinalField', 'dayOfWeekField'],
+  };
+
+  function syncSchedule() {
+    const box = document.getElementById('monthlyFields') || document.getElementById('onceFields');
+    if (box) box.hidden = scheduleType.value === 'none';
+    if (!scheduleMode) return;
+    Object.entries(modeFields).forEach(([mode, ids]) => {
+      ids.forEach((id) => {
+        document.getElementById(id).hidden = mode !== scheduleMode.value;
+      });
+    });
+  }
+  scheduleType.addEventListener('change', syncSchedule);
+  if (scheduleMode) scheduleMode.addEventListener('change', syncSchedule);
+  syncSchedule();
+</script>

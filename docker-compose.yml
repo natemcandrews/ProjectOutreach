@@ -1,0 +1,24 @@
+services:
+  app:
+    build: .
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    environment:
+      PORT: 3000
+      DATA_DIR: /data
+      # The scheduler fires on local wall-clock time — without this it runs in UTC.
+      TZ: ${TZ:-America/New_York}
+      QBO_CLIENT_ID: ${QBO_CLIENT_ID}
+      QBO_CLIENT_SECRET: ${QBO_CLIENT_SECRET}
+      QBO_ENVIRONMENT: ${QBO_ENVIRONMENT:-sandbox}
+      QBO_REDIRECT_URI: ${QBO_REDIRECT_URI}
+    volumes:
+      - outreach-data:/data
+
+# Keep this at exactly one replica: the scheduler sends on a 60s interval and
+# every store rewrites its whole JSON file without locking, so a second
+# container would double-send campaigns and clobber writes.
+
+volumes:
+  outreach-data:
