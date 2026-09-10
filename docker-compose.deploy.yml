@@ -1,0 +1,86 @@
+# Deployment compose — pulls a published image instead of building from source.
+# This file plus a .env beside it is the whole deployment; the server needs no
+# repo checkout, no Node, and no build toolchain.
+#
+#   docker compose -f docker-compose.deploy.yml up -d
+#
+# Publishing the image is a separate step run from a dev machine or CI; see
+# "Deploying from a published image" in README.md.
+
+# Pinned so the data volume is `project-outreach_outreach-data` regardless of
+# what the directory holding this file is called. Without it compose derives the
+# project name from the directory, so dropping this file in `outreach/` on the
+# server would quietly create a *second*, empty volume instead of reusing the
+# existing one — the app would come up healthy with no tokens and no settings.
+# This is the same name the dev compose produces, so a volume backup restores
+# into either one.
+name: project-outreach
+
+services:
+  app:
+    # Docker Hub, because a repo created by `docker push` is public by default,
+    # and a public repo pulls anonymously — so the server never runs `docker
+    # login`. Registry paths must be all-lowercase. To publish somewhere else
+    # instead, set IMAGE in .env (e.g. ghcr.io/natemcandrews/projectoutreach);
+    # nothing else here changes.
+    # Pin IMAGE_TAG in .env to a release (IMAGE_TAG=0.1.0) once you have more
+    # than one build: `latest` deploys fine but leaves nothing to roll back to.
+    image: ${IMAGE:-docker.io/natemcandrews/project-outreach}:${IMAGE_TAG:-latest}
+    # `up -d` otherwise reuses the locally cached image, so a re-pushed
+    # `latest` would never actually land on the server. No-op for a pinned tag.
+    # It does mean this file always goes to the registry, so testing it against
+    # a locally built image fails with `denied` until you override this; see
+    # "Testing this compose before you push" in README.md.
+    pull_policy: always
+    restart: unless-stopped
+    # Without an init, node runs as PID 1, and it registers no SIGTERM handler —
+    # the kernel ignores default-disposition signals for PID 1, so `stop` would
+    # hang for the full timeout and then SIGKILL mid-`writeFileSync`, truncating
+    # a state file. tini forwards the signal so the process exits cleanly.
+    init: true
+    ports:
+      # Loopback by default, unlike the dev compose. The dashboard has NO
+      # authentication, so on an internet-facing server binding 0.0.0.0 hands
+      # anyone who finds the IP the SMTP password on /settings and the ability
+      # to mail your customers. Put a reverse proxy (Caddy, nginx, a Cloudflare
+      # tunnel) on the host to terminate TLS and add auth, and point it at
+      # 127.0.0.1:${APP_PORT:-3000}. Set BIND_ADDR=0.0.0.0 only on a trusted
+      # private network where the whole LAN is allowed to reach it.
+      - "${BIND_ADDR:-127.0.0.1}:${APP_PORT:-3000}:3000"
+    environment:
+      # Fixed at 3000 to match the image's baked-in HEALTHCHECK; remap on the
+      # host with APP_PORT instead of changing this.
+      PORT: 3000
+      DATA_DIR: /data
+      # The scheduler fires on local wall-clock time — without this a server,
+      # which is almost always UTC, shifts every scheduled send by your offset.
+      TZ: ${TZ:-America/New_York}
+      # `:?` so a missing value fails here, loudly, instead of starting fine and
+      # failing later as an opaque Intuit OAuth error.
+      QBO_CLIENT_ID: ${QBO_CLIENT_ID:?set QBO_CLIENT_ID in .env}
+      QBO_CLIENT_SECRET: ${QBO_CLIENT_SECRET:?set QBO_CLIENT_SECRET in .env}
+      QBO_ENVIRONMENT: ${QBO_ENVIRONMENT:-sandbox}
+      # Behind a proxy this is the PUBLIC URL, not the container's — e.g.
+      # https://outreach.example.com/callback — and it must be registered
+      # verbatim under Redirect URIs at developer.intuit.com.
+      QBO_REDIRECT_URI: ${QBO_REDIRECT_URI:?set QBO_REDIRECT_URI in .env}
+    volumes:
+      # Named volume, not a bind mount: the image chowns /data to the `node`
+      # user at build time and only an empty *named* volume inherits that. A
+      # host bind mount keeps the host's ownership and the app dies with
+      # EACCES on tokens.json. If you must bind mount, chown it to UID 1000.
+      - outreach-data:/data
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+# Keep this at exactly one replica. The scheduler runs on a 60s interval inside
+# the app process and every store rewrites its whole JSON file without locking,
+# so a second container would double-send campaigns and clobber writes. Don't
+# `--scale app=2`; compose's default recreate order (stop old, start new) is
+# already correct for updates.
+
+volumes:
+  outreach-data:

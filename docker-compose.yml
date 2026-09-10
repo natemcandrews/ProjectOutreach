@@ -2,23 +2,42 @@ services:
   app:
     build: .
     restart: unless-stopped
+    # Without an init, node runs as PID 1, and it registers no SIGTERM handler —
+    # the kernel ignores default-disposition signals for PID 1, so `stop` would
+    # hang for the full timeout and then SIGKILL mid-`writeFileSync`, truncating
+    # a state file. tini forwards the signal so the process exits cleanly.
+    init: true
     ports:
-      - "3000:3000"
+      # Only the host port is worth changing (set APP_PORT in .env); the
+      # container port is fixed at 3000 to match PORT and the healthcheck.
+      - "${APP_PORT:-3000}:3000"
     environment:
       PORT: 3000
       DATA_DIR: /data
       # The scheduler fires on local wall-clock time — without this it runs in UTC.
       TZ: ${TZ:-America/New_York}
-      QBO_CLIENT_ID: ${QBO_CLIENT_ID}
-      QBO_CLIENT_SECRET: ${QBO_CLIENT_SECRET}
+      # `:?` so a missing value fails the build-up loudly here, instead of
+      # starting fine and failing later as an opaque Intuit OAuth error.
+      QBO_CLIENT_ID: ${QBO_CLIENT_ID:?set QBO_CLIENT_ID in .env}
+      QBO_CLIENT_SECRET: ${QBO_CLIENT_SECRET:?set QBO_CLIENT_SECRET in .env}
       QBO_ENVIRONMENT: ${QBO_ENVIRONMENT:-sandbox}
-      QBO_REDIRECT_URI: ${QBO_REDIRECT_URI}
+      QBO_REDIRECT_URI: ${QBO_REDIRECT_URI:?set QBO_REDIRECT_URI in .env}
     volumes:
       - outreach-data:/data
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
 
 # Keep this at exactly one replica: the scheduler sends on a 60s interval and
 # every store rewrites its whole JSON file without locking, so a second
 # container would double-send campaigns and clobber writes.
+#
+# The dashboard has NO authentication. Anyone who can reach the published port
+# can read the SMTP password on /settings and send campaigns, so keep it on a
+# trusted LAN and never port-forward it. To limit access to the device itself,
+# change the mapping to "127.0.0.1:3000:3000".
 
 volumes:
   outreach-data:

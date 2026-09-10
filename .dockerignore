@@ -1,13 +1,17 @@
 node_modules
 .env
+.env.example
 tokens.json
 outreach-settings.json
 outreach-campaigns.json
 outreach-groups.json
 outreach-log.json
+*.tgz
 .git
 .gitignore
+.claude
 README.md
 Dockerfile
 docker-compose.yml
+docker-compose.deploy.yml
 .dockerignore
